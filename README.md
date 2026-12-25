@@ -7,53 +7,49 @@
   </picture>
 </p>
 
-A simple Windows tool to extract and convert Nintendo Switch game dumps — no command line, no emulator required.
+A fast, native cross-platform desktop tool written in **Rust** and **egui** for **Windows, Linux, and macOS** to extract, convert, and firmware-patch Nintendo Switch & Switch 2 game dumps — no command line, no emulator, and no runtime dependencies required.
 
-*Español más abajo.*
-
-<p align="center">
-  <img src="docs/screenshot.png" alt="NX Extractor screenshot" width="560">
-</p>
+*Português / Español más abajo.*
 
 ## Features
 
 **Extract**
-- ExeFS, RomFS (with the update applied on top of the base game), DLC RomFS
-- `control.nacp` plus icons, and an `info.txt` with the title name and version
-- Input: NSP, NSZ, XCI, XCZ
-- **Switch 2 `.nup` packages** (already decrypted, no keys needed): ExeFS and RomFS, with updates in the package applied on top of the base
+- ExeFS, RomFS (with BKTR update patches applied on top of the base game), DLC RomFS
+- Selective extraction: quick presets (**All**, **ExeFS + RomFS**, **RomFS only**, **ExeFS only**) plus optional folder/glob path filters (`Actor/, Movie/*.mp4, main.npdm`) in both GUI and CLI
+- `control.nacp` (including FW 20.0+ compressed titles) plus icons, and an `info.txt` with the title name and version
+- Input: NSP, NSZ, XCI, XCZ, Switch 2 `.nup` (decrypted, no keys needed), and `.nx` (NXFormat compiled statically in pure Rust — no external `.dll`/`.dylib`/`.so` needed)
 
 **Convert**
 - XCI / XCZ → NSP
 - NSZ → NSP
-- NSP / XCI → NSZ (zstd level 1–22)
-- Extracted Switch 2 game folder → `.nup` (`exefs/` + `romfs/`, or `base/` + `updates/<version>/` + `dlc/<id>/<version>/`), readable by Lichii / Eglantine
-- Folder or .nup → .nx ([NXFormat](https://github.com/fab918/nxformat): deduplicated, faster to read, verified after packing), and .nx → .nup. .nx files can also be extracted in the Extract tab
-- Batch conversion, drag & drop
+- NSP / XCI → NSZ (multi-threaded zstd level 1–22)
+- Extracted Switch 2 game folder (`exefs/` + `romfs/`, or `base/` + `updates/<version>/` + `dlc/<id>/<version>/`) → `.nup` (parallel zstd)
+- Folder or `.nup` → `.nx` ([NXFormat](https://github.com/fab918/nxformat): deduplicated and verified after packing), and `.nx` → `.nup`
+- Batch queue with whole-window drag & drop
 
 **Firmware patch** (run newer games on older firmware)
-- Re-encrypts NCA keys for an older key generation, converts titlekey crypto to standard crypto (no ticket needed) and lowers the cnmt RequiredSystemVersion
-- Unlike most tools, the content IDs and hashes in the cnmt are updated too, so the output NSP stays consistent
-- Input: NSP, NSZ, XCI, XCZ → output NSP. Needs sigpatches; games that use newer system features may still crash
+- Re-encrypts NCA3 key areas for an older key generation (`1.0.0` through `20.0.0`), converts titlekey crypto to standard crypto (no ticket needed), and lowers the `cnmt` `RequiredSystemVersion`
+- Recalculates content hashes and content IDs in the Meta `.cnmt` NCA so the resulting NSP stays internally consistent
+- Input: NSP, NSZ, XCI, XCZ → output NSP. Needs sigpatches on console; games requiring newer system features may still crash
 
-> [!WARNING]
-> The firmware patch has only been tested on an emulator (Eglantine, with an older firmware and keys limited to that firmware), not on a real console. If something goes wrong, please report it as a bug in [Issues](../../issues).
-
-**Other**
-- Single self-contained `.exe` (no .NET install needed)
-- Interface in English, Español, Français, 日本語 and Deutsch
+**Cross-platform desktop UI**
+- Native `egui` / `eframe` frontend with Light, Dark, and System themes
+- Responsive layout (sidebar rail on desktop widths, compact top bar on narrow windows)
+- Accessible keyboard navigation (`Ctrl/Cmd+1/2/3` tabs, `Ctrl/Cmd+K` keys, `Ctrl/Cmd+Enter` run, `Esc` close dialogs) and AccessKit support
+- Interface in **English, Español, Français, 日本語 (with automatic system CJK font loading), and Deutsch**
 
 ## Usage
 
-1. Download `NxExtractor.exe` from [Releases](../../releases).
-2. Provide your own `prod.keys` (and optionally `title.keys`), dumped from your own console.
-   If you put them next to the exe or in `%USERPROFILE%\.switch`, they are picked up automatically.
-3. **Extract** tab: choose the base game, update and DLC, pick what to extract and click *Extract*.
-4. **Convert** tab: add files, choose *to NSP* or *to NSZ* and click *Convert*.
+1. Provide your own `prod.keys` (and optionally `title.keys`), dumped from your own console.
+   - If placed next to the executable (or `.app` bundle on macOS) or in `~/.switch` (`%USERPROFILE%\.switch` on Windows), they are auto-detected on startup.
+   - You can also drag and drop `prod.keys` / `title.keys` onto the window at any time.
+2. **Extract**: pick Base game, optional Update, and optional DLCs, select outputs, and click **Extract**.
+3. **Convert**: add files or folders (or drag & drop), choose the target format, and click **Convert**.
+4. **Firmware**: add NSP/NSZ/XCI/XCZ files, choose the target firmware generation, and click **Patch**.
 
 Output layout:
 
-```
+```text
 <output>/<TitleID>/
   exefs/
   romfs/
@@ -63,50 +59,69 @@ Output layout:
   dlc/<DLC TitleID>/romfs/
 ```
 
-## Notes
+## CLI usage
 
-- This tool does **not** include any keys or game content. Use it only with games you own.
-- An update without its base game can only give the ExeFS (the update RomFS is a patch).
-- NSP → XCI is not supported.
-- NUP files can be extracted, and extracted folders can be packed back into a NUP, but NUP cannot be converted to NSP/NSZ.
+Pass arguments to run headless without opening the GUI:
 
-## Building
+```bash
+# Extract only ExeFS + RomFS (selective components)
+nx-extractor extract --prod-keys prod.keys --base game.xci --update upd.nsp --only exefs,romfs --out ./extracted
 
-Requires the .NET 8 SDK.
+# Extract only specific folders or files inside RomFS/ExeFS
+nx-extractor extract --prod-keys prod.keys --base game.nsp --only romfs --filter "Actor/,Movie/*.mp4" --out ./extracted
+
+# Convert to NSZ or NX
+nx-extractor convert --prod-keys prod.keys --to nsz --level 18 --out ./converted game.nsp
+nx-extractor convert --to nx --out ./converted ./extracted/0100...
+```
+
+## Building from source
+
+Requires the [Rust toolchain](https://rustup.rs/) (Edition 2024 / Rust 1.85+). `nxformat-packer` is compiled statically from source as a Cargo dependency — no external `.dll`, `.dylib`, or `.so` files are required on any platform.
+
+### Linux
+
+Install system GUI build headers (e.g. on Arch: `gtk3 libxkbcommon wayland`; on Debian/Ubuntu: `libgtk-3-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev pkg-config`), then run:
+
+```bash
+cargo build --release
+```
+
+The binary is created at `target/release/nx-extractor`.
 
 ### Windows
 
-```
-dotnet publish -c Release -o dist
+```powershell
+cargo build --release
 ```
 
-The output is a single `NxExtractor.exe` in `dist/`.
+`build.rs` automatically embeds `app.ico`. The single self-contained executable is at `target\release\nx-extractor.exe`.
 
 ### macOS
 
-From a Mac, this publishes a self-contained `NxExtractor.app` for Apple Silicon (arm64):
-
-```
-dotnet publish macos/NxExtractor.Mac.csproj -c Release -r osx-arm64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o dist/macos
+```bash
+cargo build --release
 ```
 
-Open `dist/macos/NxExtractor.app`. For an Intel Mac, use `-r osx-x64` instead of `-r osx-arm64`.
+To package a `.app` bundle:
 
-The bundle is ad-hoc signed. If macOS blocks a copy that came from another machine, right-click the app and choose Open. `prod.keys` and `title.keys` are picked up next to the `.app` or from `~/.switch`. Output folders default to `~/NxExtractor/`.
+```bash
+mkdir -p dist/NxExtractor.app/Contents/MacOS dist/NxExtractor.app/Contents/Resources
+cp target/release/nx-extractor dist/NxExtractor.app/Contents/MacOS/
+cp macos/Info.plist dist/NxExtractor.app/Contents/Info.plist
+codesign --force --sign - dist/NxExtractor.app
+```
 
-## Credits
+## Testing
 
-Built on [LibHac](https://github.com/Thealexbarney/LibHac) and [ZstdSharp](https://github.com/oleg-st/ZstdSharp). The firmware patch follows the algorithm of [NSC_Builder](https://github.com/julesontheroad/NSC_Builder) (MIT). The NUP format follows the reader in [Lichii](https://github.com/zortos293/Lichii/tree/nx2) / [Eglantine](https://github.com/Eglantine-Community/Eglantine). .nx support uses the official [nxformat](https://github.com/fab918/nxformat) library (MIT): `nxformat.dll` on Windows and `libnxformat.dylib` on macOS, bundled inside the app.
+```bash
+cargo test
+cargo clippy --all-targets -- -D warnings
+```
 
----
+## Notes & Credits
 
-## Español
-
-Herramienta para Windows que extrae y convierte dumps de juegos de Nintendo Switch, sin línea de comandos ni emulador.
-
-- **Extraer:** ExeFS, RomFS (con el update aplicado), RomFS de DLC y `control.nacp` con iconos, desde NSP, NSZ, XCI o XCZ. También ExeFS y RomFS de paquetes `.nup` de Switch 2 (ya descifrados, sin claves).
-- **Convertir:** XCI/XCZ → NSP, NSZ → NSP, NSP/XCI → NSZ, por lotes. Y carpetas de juegos de Switch 2 extraídos → `.nup`, y carpeta / `.nup` ↔ `.nx` (NXFormat).
-- **Firmware:** parchea juegos (NSP/NSZ/XCI) para que corran en firmware más viejo: re-cifra las claves para una generación anterior, quita el cifrado por titlekey y baja el RequiredSystemVersion. Necesita sigpatches. Solo probado en emulador; si algo falla, repórtalo en Issues.
-- Un solo `.exe`, sin instalar nada. Interfaz en 5 idiomas.
-
-Las claves (`prod.keys` y `title.keys`) las pones tú, sacadas de tu propia consola. La herramienta no incluye claves ni juegos.
+- This tool does **not** include any cryptographic keys or game content. Use it only with backups of games you own.
+- Pure-Rust Switch container/crypto implementation inspired by [LibHac](https://github.com/Thealexbarney/LibHac) and [NSC_Builder](https://github.com/julesontheroad/NSC_Builder) (MIT).
+- Switch 2 NUP layout follows [Lichii](https://github.com/zortos293/Lichii/tree/nx2) / [Eglantine](https://github.com/Eglantine-Community/Eglantine).
+- `.nx` support uses the official [nxformat](https://github.com/fab918/nxformat) library (MIT).

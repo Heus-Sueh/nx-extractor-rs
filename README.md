@@ -1,15 +1,6 @@
-# NX Extractor
+# nx-extractor-rs
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/icon-dark.png">
-    <img src="docs/icon.png" alt="NX Extractor icon" width="96">
-  </picture>
-</p>
-
-A fast, native cross-platform desktop tool written in **Rust** and **egui** for **Windows, Linux, and macOS** to extract, convert, and firmware-patch Nintendo Switch & Switch 2 game dumps — no command line, no emulator, and no runtime dependencies required.
-
-*Português / Español más abajo.*
+A fast, native cross-platform desktop and CLI tool written in **Rust** and **egui** for **Windows, Linux, and macOS** to extract, convert, and firmware-patch Nintendo Switch & Switch 2 game dumps — no emulator and no external runtime dependencies required.
 
 ## Features
 
@@ -40,10 +31,13 @@ A fast, native cross-platform desktop tool written in **Rust** and **egui** for 
 
 ## Usage
 
+### GUI
+Run `nx-extractor-rs` with no arguments to launch the desktop interface.
+
 1. Provide your own `prod.keys` (and optionally `title.keys`), dumped from your own console.
-   - If placed next to the executable (or `.app` bundle on macOS) or in `~/.switch` (`%USERPROFILE%\.switch` on Windows), they are auto-detected on startup.
+   - If placed next to the executable or in `~/.switch` (`%USERPROFILE%\.switch` on Windows), they are auto-detected on startup.
    - You can also drag and drop `prod.keys` / `title.keys` onto the window at any time.
-2. **Extract**: pick Base game, optional Update, and optional DLCs, select outputs, and click **Extract**.
+2. **Extract**: pick Base game, optional Update, and optional DLCs, select outputs (or use a preset / path filter), and click **Extract**.
 3. **Convert**: add files or folders (or drag & drop), choose the target format, and click **Convert**.
 4. **Firmware**: add NSP/NSZ/XCI/XCZ files, choose the target firmware generation, and click **Patch**.
 
@@ -59,20 +53,20 @@ Output layout:
   dlc/<DLC TitleID>/romfs/
 ```
 
-## CLI usage
+### CLI
 
 Pass arguments to run headless without opening the GUI:
 
 ```bash
-# Extract only ExeFS + RomFS (selective components)
-nx-extractor extract --prod-keys prod.keys --base game.xci --update upd.nsp --only exefs,romfs --out ./extracted
+# Extract only ExeFS + RomFS
+nx-extractor-rs extract --prod-keys prod.keys --base game.xci --update upd.nsp --only exefs,romfs --out ./extracted
 
 # Extract only specific folders or files inside RomFS/ExeFS
-nx-extractor extract --prod-keys prod.keys --base game.nsp --only romfs --filter "Actor/,Movie/*.mp4" --out ./extracted
+nx-extractor-rs extract --prod-keys prod.keys --base game.nsp --only romfs --filter "Actor/,Movie/*.mp4" --out ./extracted
 
 # Convert to NSZ or NX
-nx-extractor convert --prod-keys prod.keys --to nsz --level 18 --out ./converted game.nsp
-nx-extractor convert --to nx --out ./converted ./extracted/0100...
+nx-extractor-rs convert --prod-keys prod.keys --to nsz --level 18 --out ./converted game.nsp
+nx-extractor-rs convert --to nx --out ./converted ./extracted/0100...
 ```
 
 ## Building from source
@@ -87,7 +81,7 @@ Install system GUI build headers (e.g. on Arch: `gtk3 libxkbcommon wayland`; on 
 cargo build --release
 ```
 
-The binary is created at `target/release/nx-extractor`.
+Binary: `target/release/nx-extractor-rs`
 
 ### Windows
 
@@ -95,7 +89,7 @@ The binary is created at `target/release/nx-extractor`.
 cargo build --release
 ```
 
-`build.rs` automatically embeds `app.ico`. The single self-contained executable is at `target\release\nx-extractor.exe`.
+Binary: `target\release\nx-extractor-rs.exe`
 
 ### macOS
 
@@ -103,25 +97,22 @@ cargo build --release
 cargo build --release
 ```
 
-To package a `.app` bundle:
-
-```bash
-mkdir -p dist/NxExtractor.app/Contents/MacOS dist/NxExtractor.app/Contents/Resources
-cp target/release/nx-extractor dist/NxExtractor.app/Contents/MacOS/
-cp macos/Info.plist dist/NxExtractor.app/Contents/Info.plist
-codesign --force --sign - dist/NxExtractor.app
-```
+Binary: `target/release/nx-extractor-rs`
 
 ## Testing
 
 ```bash
-cargo test
+cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
+cargo test
 ```
 
-## Notes & Credits
+## Credits & License
 
-- This tool does **not** include any cryptographic keys or game content. Use it only with backups of games you own.
-- Pure-Rust Switch container/crypto implementation inspired by [LibHac](https://github.com/Thealexbarney/LibHac) and [NSC_Builder](https://github.com/julesontheroad/NSC_Builder) (MIT).
+- Licensed under the **MIT License** — Copyright (c) 2026 **Heus Sueh** ([LICENSE](LICENSE)).
+- Rewrite in Rust + `egui` based on the original **NX Extractor** by **Paulo Castillo (`siriusgoldsmith`)** (MIT License).
+- Switch container and crypto formats inspired by [LibHac](https://github.com/Thealexbarney/LibHac) and [NSC_Builder](https://github.com/julesontheroad/NSC_Builder) (MIT).
 - Switch 2 NUP layout follows [Lichii](https://github.com/zortos293/Lichii/tree/nx2) / [Eglantine](https://github.com/Eglantine-Community/Eglantine).
-- `.nx` support uses the official [nxformat](https://github.com/fab918/nxformat) library (MIT).
+- `.nx` support compiles the official [nxformat](https://github.com/fab918/nxformat) (`nxformat-packer`, MIT) crate directly from source.
+
+> This tool does **not** include any cryptographic keys or game content. Use it only with backups of games you own.

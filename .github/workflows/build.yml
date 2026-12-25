@@ -55,12 +55,12 @@ jobs:
         include:
           - target_name: linux-x86_64
             os: ubuntu-latest
-            bin_name: nx-extractor
-            artifact_name: nx-extractor-linux-x86_64.tar.gz
+            bin_name: nx-extractor-rs
+            artifact_name: nx-extractor-rs-linux-x86_64.tar.gz
           - target_name: windows-x86_64
             os: windows-latest
-            bin_name: nx-extractor.exe
-            artifact_name: nx-extractor-windows-x86_64.zip
+            bin_name: nx-extractor-rs.exe
+            artifact_name: nx-extractor-rs-windows-x86_64.zip
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -86,9 +86,8 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           mkdir -p dist/pkg
-          cp target/release/nx-extractor dist/pkg/
+          cp target/release/nx-extractor-rs dist/pkg/
           cp LICENSE README.md dist/pkg/
-          cp native/nxformat-LICENSE.txt dist/pkg/
           tar -czf "dist/${{ matrix.artifact_name }}" -C dist/pkg .
 
       - name: Package Windows archive
@@ -96,14 +95,14 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist/pkg | Out-Null
-          Copy-Item target/release/nx-extractor.exe dist/pkg/
-          Copy-Item LICENSE, README.md, native/nxformat-LICENSE.txt dist/pkg/
+          Copy-Item target/release/nx-extractor-rs.exe dist/pkg/
+          Copy-Item LICENSE, README.md dist/pkg/
           Compress-Archive -Path dist/pkg/* -DestinationPath "dist/${{ matrix.artifact_name }}"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: nx-extractor-${{ matrix.target_name }}
+          name: nx-extractor-rs-${{ matrix.target_name }}
           path: dist/${{ matrix.artifact_name }}
           if-no-files-found: error
 

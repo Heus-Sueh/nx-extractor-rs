@@ -24,15 +24,15 @@ pub fn bundle_or_exe_dir() -> PathBuf {
 
 /// Cross-platform config directory for `settings.json`.
 pub fn config_dir() -> PathBuf {
-    if let Some(dirs) = ProjectDirs::from("", "", "NxExtractor") {
+    if let Some(dirs) = ProjectDirs::from("", "", "nx-extractor-rs") {
         return dirs.config_dir().to_path_buf();
     }
     exe_dir()
 }
 
-/// Cross-platform local data directory (used for extracted native libraries).
+/// Cross-platform local data directory.
 pub fn data_local_dir() -> PathBuf {
-    if let Some(dirs) = ProjectDirs::from("", "", "NxExtractor") {
+    if let Some(dirs) = ProjectDirs::from("", "", "nx-extractor-rs") {
         return dirs.data_local_dir().to_path_buf();
     }
     exe_dir()
@@ -48,7 +48,7 @@ pub fn default_output_dir(subfolder: &str) -> PathBuf {
     if (in_mac_bundle || in_system_bin)
         && let Some(base) = BaseDirs::new()
     {
-        return base.home_dir().join("NxExtractor").join(subfolder);
+        return base.home_dir().join("nx-extractor-rs").join(subfolder);
     }
     exe.join(subfolder)
 }

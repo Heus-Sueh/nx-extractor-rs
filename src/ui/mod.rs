@@ -11,7 +11,7 @@ use std::sync::{Arc, mpsc};
 
 use egui::{
     Align, Color32, CornerRadius, Frame, Key, KeyboardShortcut, Layout, Margin, Modifiers,
-    ProgressBar, RichText, ScrollArea, Stroke, TextureHandle, TextureOptions, Ui, Vec2,
+    ProgressBar, RichText, ScrollArea, Stroke, Ui, Vec2,
 };
 
 use crate::core::TaskReporter;
@@ -30,9 +30,6 @@ use crate::ui::modals::{
 };
 use crate::ui::theme::{ACCENT_FILL, apply_theme_mode, configure_context, semantic_colors};
 use crate::ui::widgets::primary_button;
-
-const ICON_LIGHT_PNG: &[u8] = include_bytes!("../../docs/icon.png");
-const ICON_DARK_PNG: &[u8] = include_bytes!("../../docs/icon-dark.png");
 
 const SHORTCUT_TAB_1: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Num1);
 const SHORTCUT_TAB_2: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Num2);
@@ -153,9 +150,6 @@ pub struct NxApp {
 
     worker_rx: Option<mpsc::Receiver<WorkerEvent>>,
     dialog_rx: Option<mpsc::Receiver<DialogResult>>,
-
-    icon_light: Option<TextureHandle>,
-    icon_dark: Option<TextureHandle>,
 }
 
 impl NxApp {
@@ -167,8 +161,6 @@ impl NxApp {
     /// Construct the application with explicit settings (safe for headless tests without disk I/O).
     pub fn with_settings(ctx: &egui::Context, settings: AppSettings) -> Self {
         configure_context(ctx, settings.theme);
-        let icon_light = load_embedded_icon(ctx, "nx_icon_light", ICON_LIGHT_PNG);
-        let icon_dark = load_embedded_icon(ctx, "nx_icon_dark", ICON_DARK_PNG);
 
         Self {
             settings,
@@ -185,8 +177,6 @@ impl NxApp {
             notice_modal: None,
             worker_rx: None,
             dialog_rx: None,
-            icon_light,
-            icon_dark,
         }
     }
 
@@ -639,20 +629,14 @@ impl NxApp {
     fn render_sidebar(&mut self, ui: &mut Ui) {
         let lang = self.lang();
         let sem = semantic_colors(ui.visuals());
-        let dark = ui.visuals().dark_mode;
 
         ui.add_space(6.0);
         ui.horizontal(|ui| {
-            let tex = if dark {
-                self.icon_dark.as_ref()
-            } else {
-                self.icon_light.as_ref()
-            };
-            if let Some(t) = tex {
-                ui.add(egui::Image::new(t).fit_to_exact_size(Vec2::splat(26.0)));
-            }
+            let (rect, _) = ui.allocate_exact_size(Vec2::new(4.0, 28.0), egui::Sense::hover());
+            ui.painter()
+                .rect_filled(rect, CornerRadius::same(2), ACCENT_FILL);
             ui.vertical(|ui| {
-                ui.label(RichText::new("NX Extractor").strong());
+                ui.label(RichText::new("nx-extractor-rs").strong());
                 ui.label(
                     RichText::new(concat!("v", env!("CARGO_PKG_VERSION")))
                         .small()
@@ -1094,13 +1078,6 @@ impl eframe::App for NxApp {
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.settings.save();
     }
-}
-
-fn load_embedded_icon(ctx: &egui::Context, name: &str, bytes: &[u8]) -> Option<TextureHandle> {
-    let img = image::load_from_memory(bytes).ok()?.to_rgba8();
-    let size = [img.width() as usize, img.height() as usize];
-    let color_img = egui::ColorImage::from_rgba_unmultiplied(size, img.as_raw());
-    Some(ctx.load_texture(name, color_img, TextureOptions::LINEAR))
 }
 
 fn non_empty_path(s: &str) -> Option<PathBuf> {

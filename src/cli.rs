@@ -96,7 +96,7 @@ pub fn try_run_cli(args: &[String]) -> Result<bool, String> {
 
 fn print_usage(bin: &str) {
     println!(
-        "NX Extractor v{} — CLI & GUI\n\
+        "nx-extractor-rs v{} — CLI & GUI\n\
          \n\
          Usage:\n\
            {bin}                               Launch GUI\n\

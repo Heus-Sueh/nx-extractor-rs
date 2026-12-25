@@ -2,13 +2,13 @@ use std::fs;
 use std::io::Write;
 use std::sync::Arc;
 
-use nx_extractor::core::converter::{ConvertOptions, ConvertTarget, convert_item};
-use nx_extractor::core::crypto::{aes_ctr_xor, aes_ecb_encrypt_block, aes_xts_nintendo};
-use nx_extractor::core::extractor::{ExtractOptions, run_extract};
-use nx_extractor::core::firmware_patcher::{FirmwarePatchOptions, patch_firmware_file};
-use nx_extractor::core::pfs0::{Pfs0Reader, Pfs0Writer};
-use nx_extractor::core::{FileStorage, NullReporter, ReadStorage};
-use nx_extractor::lang::Language;
+use nx_extractor_rs::core::converter::{ConvertOptions, ConvertTarget, convert_item};
+use nx_extractor_rs::core::crypto::{aes_ctr_xor, aes_ecb_encrypt_block, aes_xts_nintendo};
+use nx_extractor_rs::core::extractor::{ExtractOptions, run_extract};
+use nx_extractor_rs::core::firmware_patcher::{FirmwarePatchOptions, patch_firmware_file};
+use nx_extractor_rs::core::pfs0::{Pfs0Reader, Pfs0Writer};
+use nx_extractor_rs::core::{FileStorage, NullReporter, ReadStorage};
+use nx_extractor_rs::lang::Language;
 use sha2::{Digest, Sha256};
 
 fn build_pfs0_bytes(files: &[(&str, &[u8])]) -> Vec<u8> {
@@ -268,7 +268,7 @@ fn full_nsp_extract_nsz_convert_and_firmware_patch_pipeline() {
         17,
         title_id,
         &prog_hash,
-        nx_extractor::core::firmware_patcher::encode_version("17.0.0"),
+        nx_extractor_rs::core::firmware_patcher::encode_version("17.0.0"),
     );
     let meta_hash: [u8; 32] = Sha256::digest(&meta_nca).into();
     let meta_name = format!("{}.cnmt.nca", hex::encode(&meta_hash[..16]));

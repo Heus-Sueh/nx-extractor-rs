@@ -17,7 +17,7 @@ env:
 jobs:
   check:
     name: Check, Clippy & Tests (Linux)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
 
@@ -54,13 +54,9 @@ jobs:
       matrix:
         include:
           - target_name: linux-x86_64
-            os: ubuntu-latest
-            bin_name: nx-extractor-rs
-            artifact_name: nx-extractor-rs-linux-x86_64.tar.gz
+            os: ubuntu-22.04
           - target_name: windows-x86_64
             os: windows-latest
-            bin_name: nx-extractor-rs.exe
-            artifact_name: nx-extractor-rs-windows-x86_64.zip
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -74,7 +70,8 @@ jobs:
             libgtk-3-dev \
             libxkbcommon-dev \
             libwayland-dev \
-            libgl1-mesa-dev
+            libgl1-mesa-dev \
+            file
 
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -82,35 +79,77 @@ jobs:
       - name: Build release binary
         run: cargo build --release
 
-      - name: Package Linux archive
+      - name: Package Linux tar.gz and AppImage
         if: runner.os == 'Linux'
         run: |
-          mkdir -p dist/pkg
+          set -euo pipefail
+          mkdir -p dist/pkg dist/out
           cp target/release/nx-extractor-rs dist/pkg/
           cp LICENSE README.md dist/pkg/
-          tar -czf "dist/${{ matrix.artifact_name }}" -C dist/pkg .
+          tar -czf dist/out/nx-extractor-rs-linux-x86_64.tar.gz -C dist/pkg .
 
-      - name: Package Windows archive
+          # Build AppDir for AppImage
+          mkdir -p dist/AppDir/usr/bin dist/AppDir/usr/share/applications dist/AppDir/usr/share/icons/hicolor/scalable/apps
+          cp target/release/nx-extractor-rs dist/AppDir/usr/bin/nx-extractor-rs
+          chmod +x dist/AppDir/usr/bin/nx-extractor-rs
+
+          cat <<'EOF' > dist/AppDir/AppRun
+          #!/usr/bin/env sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/nx-extractor-rs" "$@"
+          EOF
+          chmod +x dist/AppDir/AppRun
+
+          cat <<'EOF' > dist/AppDir/nx-extractor-rs.desktop
+          [Desktop Entry]
+          Type=Application
+          Name=nx-extractor-rs
+          Comment=Extract, convert, and firmware-patch Nintendo Switch dumps
+          Exec=nx-extractor-rs
+          Icon=nx-extractor-rs
+          Categories=Utility;
+          Terminal=false
+          EOF
+          cp dist/AppDir/nx-extractor-rs.desktop dist/AppDir/usr/share/applications/nx-extractor-rs.desktop
+
+          # Minimal SVG icon required by appimagetool spec
+          cat <<'EOF' > dist/AppDir/nx-extractor-rs.svg
+          <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+            <rect width="256" height="256" rx="44" fill="#16181D"/>
+            <rect x="24" y="24" width="208" height="208" rx="30" fill="none" stroke="#C82231" stroke-width="14"/>
+            <text x="128" y="154" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="96" fill="#ECEFF4">NX</text>
+          </svg>
+          EOF
+          cp dist/AppDir/nx-extractor-rs.svg dist/AppDir/usr/share/icons/hicolor/scalable/apps/nx-extractor-rs.svg
+
+          curl -fSL -o appimagetool \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          ARCH=x86_64 ./appimagetool --appimage-extract-and-run dist/AppDir dist/out/nx-extractor-rs-x86_64.AppImage
+          chmod +x dist/out/nx-extractor-rs-x86_64.AppImage
+
+      - name: Package Windows portable archive
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist/pkg | Out-Null
+          New-Item -ItemType Directory -Force -Path dist/pkg, dist/out | Out-Null
           Copy-Item target/release/nx-extractor-rs.exe dist/pkg/
           Copy-Item LICENSE, README.md dist/pkg/
-          Compress-Archive -Path dist/pkg/* -DestinationPath "dist/${{ matrix.artifact_name }}"
+          Set-Content -Path dist/pkg/portable.txt -Value "Keep this file next to nx-extractor-rs.exe to store settings.json and default outputs portably alongside the executable."
+          Compress-Archive -Path dist/pkg/* -DestinationPath dist/out/nx-extractor-rs-windows-x86_64-portable.zip
 
-      - name: Upload build artifact
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: nx-extractor-rs-${{ matrix.target_name }}
-          path: dist/${{ matrix.artifact_name }}
+          path: dist/out/*
           if-no-files-found: error
 
   release:
     name: Publish GitHub Release
     needs: build
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Download all artifacts
         uses: actions/download-artifact@v4
@@ -121,5 +160,6 @@ jobs:
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
+          name: ${{ github.ref_name }}
           files: artifacts/*
           generate_release_notes: true

@@ -2,12 +2,25 @@ use std::path::{Path, PathBuf};
 
 use directories::{BaseDirs, ProjectDirs};
 
-/// Return the directory containing the running executable.
+/// Return the directory containing the running executable (or the `.AppImage` file on Linux).
 pub fn exe_dir() -> PathBuf {
+    if let Some(appimage) = std::env::var_os("APPIMAGE")
+        && let Some(parent) = Path::new(&appimage).parent()
+    {
+        return parent.to_path_buf();
+    }
     std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(Path::to_path_buf))
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+}
+
+/// True when running in portable mode (`portable` / `portable.txt` or `settings.json` next to the binary).
+pub fn is_portable_mode() -> bool {
+    let dir = bundle_or_exe_dir();
+    dir.join("portable").is_file()
+        || dir.join("portable.txt").is_file()
+        || dir.join("settings.json").is_file()
 }
 
 /// Return the directory adjacent to a macOS `.app` bundle if running inside one, else [`exe_dir`].
@@ -23,7 +36,11 @@ pub fn bundle_or_exe_dir() -> PathBuf {
 }
 
 /// Cross-platform config directory for `settings.json`.
+/// Uses the executable directory when running in portable mode.
 pub fn config_dir() -> PathBuf {
+    if is_portable_mode() {
+        return bundle_or_exe_dir();
+    }
     if let Some(dirs) = ProjectDirs::from("", "", "nx-extractor-rs") {
         return dirs.config_dir().to_path_buf();
     }
@@ -32,6 +49,9 @@ pub fn config_dir() -> PathBuf {
 
 /// Cross-platform local data directory.
 pub fn data_local_dir() -> PathBuf {
+    if is_portable_mode() {
+        return bundle_or_exe_dir();
+    }
     if let Some(dirs) = ProjectDirs::from("", "", "nx-extractor-rs") {
         return dirs.data_local_dir().to_path_buf();
     }
@@ -40,12 +60,16 @@ pub fn data_local_dir() -> PathBuf {
 
 /// Default output folder for extracted/converted/patched artifacts.
 pub fn default_output_dir(subfolder: &str) -> PathBuf {
+    if is_portable_mode() {
+        return bundle_or_exe_dir().join(subfolder);
+    }
     let exe = exe_dir();
     let in_mac_bundle = exe.to_string_lossy().contains(".app/Contents/MacOS");
+    let in_appimage = std::env::var_os("APPIMAGE").is_some();
     let in_system_bin = cfg!(target_os = "linux")
         && (exe.starts_with("/usr") || exe.starts_with("/opt") || exe.starts_with("/bin"));
 
-    if (in_mac_bundle || in_system_bin)
+    if (in_mac_bundle || in_appimage || in_system_bin)
         && let Some(base) = BaseDirs::new()
     {
         return base.home_dir().join("nx-extractor-rs").join(subfolder);

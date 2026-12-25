@@ -29,6 +29,12 @@ A fast, native cross-platform desktop and CLI tool written in **Rust** and **egu
 - Accessible keyboard navigation (`Ctrl/Cmd+1/2/3` tabs, `Ctrl/Cmd+K` keys, `Ctrl/Cmd+Enter` run, `Esc` close dialogs) and AccessKit support
 - Interface in **English, Español, Français, 日本語 (with automatic system CJK font loading), and Deutsch**
 
+## Download
+
+Prebuilt binaries are published on [Releases](../../releases):
+- **Linux**: `nx-extractor-rs-x86_64.AppImage` (portable, `chmod +x` and run) or `nx-extractor-rs-linux-x86_64.tar.gz`
+- **Windows (Portable)**: `nx-extractor-rs-windows-x86_64-portable.zip` (single self-contained `.exe` with `portable.txt` so `settings.json`, keys, and default outputs stay in the same folder without touching `%APPDATA%`)
+
 ## Usage
 
 ### GUI
